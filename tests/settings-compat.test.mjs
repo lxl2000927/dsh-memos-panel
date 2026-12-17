@@ -12,7 +12,7 @@ import {privacyFor} from '../lib/privacy-store.js';
 const hasUpstream=Boolean(process.env.MEMOS_NATIVE_ENTRY);
 test('rc.5 private Settings adapter preserves credentials, other namespaces and comments',{skip:!hasUpstream},async(t)=>{
   const require=createRequire(process.env.MEMOS_NATIVE_ENTRY),{parseDocument}=require('yaml');
-  const {Config}=await import('../vendor/memos-cloud-0.1.2.js');
+  const {Config}=await import('../vendor/memos-cloud-0.1.3.js');
   const home=await mkdtemp(join(tmpdir(),'memos-rc5-'));t.after(()=>rm(home,{recursive:true,force:true}));
   const file=join(home,'settings-legacy.yaml');
   const text='# existing configuration\nother-plugin:\n  untouched: true\nmemos-cloud:\n  apiKey: synthetic-unchanged-key\n  userId: synthetic-owner\n  apiKeyEnv: EXISTING_REF\n  baseURL: https://example.test/api\n  memoryLimitNumber: 8\n';
@@ -43,7 +43,7 @@ test('rc.5 private Settings adapter preserves credentials, other namespaces and 
 
 test('rc.5 private Settings adapter rejects malformed files and serializes conflicting saves',{skip:!hasUpstream},async(t)=>{
   const require=createRequire(process.env.MEMOS_NATIVE_ENTRY),{parseDocument}=require('yaml');
-  const {Config}=await import('../vendor/memos-cloud-0.1.2.js');
+  const {Config}=await import('../vendor/memos-cloud-0.1.3.js');
   const home=await mkdtemp(join(tmpdir(),'memos-rc5-'));t.after(()=>rm(home,{recursive:true,force:true}));
   const file=join(home,'settings-legacy.yaml');
   await writeFile(file,'memos-cloud:\n  recallEnabled: false\n');

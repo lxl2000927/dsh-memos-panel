@@ -31,7 +31,7 @@ test('SDK resolution failures other than missing packages are preserved',()=>{
   assert.throws(()=>createHostRequire(primary)('synthetic-sdk'),error=>error===problem);
 });
 
-test('installed RC5 host SDK resolves without NODE_PATH or profile junctions',{skip:!process.env.DSH_TEST_HOST_ENTRY},()=>{
+test('installed desktop host SDK resolves without NODE_PATH or profile junctions',{skip:!process.env.DSH_TEST_HOST_ENTRY},()=>{
   const code=`
     import assert from 'node:assert/strict';
     import {createRequire} from 'node:module';

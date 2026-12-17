@@ -1,12 +1,12 @@
 # DSH MemOS 记忆配置面板
 
-**v1.2.10 · 账户邮箱兼容修复**
+**v1.3.2 · DSH 0.3 与 MemOS 正式版适配**
 
 为 DeepSeek Harness 的 [MemOS 云记忆插件](https://github.com/MemTensor/MemOS-Cloud-OpenClaw-Plugin/tree/main/packages/dsh)提供中文配置界面、本地隐私筛选和可选的召回二次筛选。这是独立维护的第三方插件，不属于 DeepSeek、MemTensor 或 Purge 官方项目。
 
 **配置入口：设置 → MemOS 记忆。** 插件详情页只展示插件信息。
 
-[下载 v1.2.10](https://github.com/lxl2000927/dsh-memos-panel/releases/tag/v1.2.10) · [更新记录](CHANGELOG.md) · [反馈问题](https://github.com/lxl2000927/dsh-memos-panel/issues)
+[更新记录](CHANGELOG.md) · [反馈问题](https://github.com/lxl2000927/dsh-memos-panel/issues)
 
 ## 当前版本
 
@@ -27,28 +27,22 @@
 
 | 项目 | 范围与验证 |
 | --- | --- |
-| DSH | Windows 桌面版 0.2.2-rc.5 宿主 SDK 完整回归 |
-| Purge | v1.2.9 曾在 0.2.1-rc.5 + dsh-purge 1.1.90 验证；无需安装 Purge |
-| 原生 0.2.2-rc.5 | 无旧 Settings 注册接口的生命周期回归通过 |
-| MemOS 上游 | 固定 `@memtensor/memos-cloud-dsh-plugin` **0.1.2** |
-| 其他宿主版本 | 声明范围 `>=0.2.1-rc.2 <0.3.0-0`，不代表逐一实测 |
+| DSH | Windows 桌面版 0.3.0-rc.3 |
+| MemOS 上游 | 固定 `@memtensor/memos-cloud-dsh-plugin` **0.1.3** |
+| 其他宿主版本 | 声明范围 `>=0.3.0-rc.2 <0.4.0-0`，不代表逐一实测 |
 | Node.js | ≥24.9 |
 
 面板不会修改 Purge 补丁、DSH SDK 或官方 MemOS 包。优先沿用宿主 Settings；缺少旧注册接口时使用插件内部适配层读取 `settings-legacy.yaml` 的 `memos-cloud` 段。隐私文件定位依次尝试 Settings 文档路径、配置编辑器文档路径和 Profile home；打开面板与升级不会改写账号、密钥或用户 ID。
 
-bundle 会停用原始 `memos-cloud` 生命周期条目，改为运行本包的 `memos-cloud-guard`，避免重复召回和写回。运行层基于上游 0.1.2；上游版本不匹配或配置校验失败时停止请求，不退回未过滤请求。
+bundle 会停用原始 `memos-cloud` 生命周期条目，改为运行本包的 `memos-cloud-guard`，避免重复召回和写回。运行层基于上游 0.1.3；上游版本不匹配或配置校验失败时停止请求，不退回未过滤请求。
 
 ## 安装与更新
 
-1. 在 DSH 中安装并启用 `@memtensor/memos-cloud-dsh-plugin`，版本须为 **0.1.2**。
-2. 打开「插件 → 添加插件」，使用安装包直链：
-
-   `https://github.com/lxl2000927/dsh-memos-panel/releases/download/v1.2.10/dsh-memos-panel-1.2.10.tgz`
-
-3. 更新已有面板时使用同一新版链接。安装完成后完全退出并重新打开 DSH，使后端生命周期重新加载。
-4. 在「设置 → MemOS 记忆」检查连接状态和配置。旧账号与 Key 会继续沿用，不要重新填写或更换用户 ID。
-
-也可从 [Release](https://github.com/lxl2000927/dsh-memos-panel/releases/tag/v1.2.10) 下载 `.tgz` 和 `.sha256` 后使用本地包安装。Git 源安装地址为 `https://github.com/lxl2000927/dsh-memos-panel.git#v1.2.10`。
+1. 在 DSH 中安装并启用 `@memtensor/memos-cloud-dsh-plugin`，版本须为 **0.1.3**。
+2. 从 [GitHub Releases](https://github.com/lxl2000927/dsh-memos-panel/releases/tag/v1.3.2) 下载并安装本地包 `dsh-memos-panel-1.3.2.tgz`。请使用本次构建的包，旧版发布链接不适用。
+3. 确认桌面配置的插件顺序为官方插件在前、面板在后。面板会停用原始记忆处理条目，启用带隐私筛选的条目。重新安装官方插件后请再次检查顺序。
+4. 完全退出并重新打开 DSH，在「设置 → MemOS 记忆」检查配置和隐私状态。无需重新填写密钥。
+5. 如使用旧版 DSH 与 MemOS 0.1.2，请继续使用面板 1.2.10。
 
 **本项目通过 GitHub 发布，未发布到 npm。** 仅输入 `dsh-memos-panel` 不能保证安装的是本项目。
 
@@ -114,7 +108,7 @@ pnpm pack
 
 普通测试使用合成配置和本地服务，不需要真实密钥；依赖宿主 SDK 的集成测试默认跳过。完整测试需提供以下环境变量，再运行 `pnpm test`：
 
-- `MEMOS_NATIVE_ENTRY`：开发依赖中官方 0.1.2 的 `lib/index.js` 绝对路径。
+- `MEMOS_NATIVE_ENTRY`：开发依赖中官方 0.1.3 的 `lib/index.js` 绝对路径。
 - `NODE_PATH`：DSH 安装目录内 `resources/app/dsh/node_modules`，供集成测试解析宿主 SDK。
 - `DSH_TEST_HOST_ENTRY`：同目录 `@deepseek-ai/dsh-desktop-host/lib/index.js` 的绝对路径；该项测试会在子进程清空 `NODE_PATH`，验证无 Profile SDK 链接时的回退。
 

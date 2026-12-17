@@ -10,7 +10,7 @@ import {createLegacySettings} from '../lib/settings-compat.js';
 import {DISPLAY_FIELDS} from '../lib/config.js';
 // All traffic uses synthetic responses; never contact a real memory service.
 globalThis.fetch=async()=>{throw new Error('Unexpected real network request');};
-const {Config,installMemosLifecycle}=await import('../vendor/memos-cloud-0.1.2.js');
+const {Config,installMemosLifecycle}=await import('../vendor/memos-cloud-0.1.3.js');
 const {installGuardedLifecycle}=await import('../lib/guarded-memos.js');
 const require=createRequire(import.meta.resolve('@memtensor/memos-cloud-dsh-plugin'));
 const {parseDocument}=require('yaml');
@@ -61,6 +61,19 @@ function lifecycleHarness({cancel=false,guarded=false}={}){
 test('real pre-step cancellation leaves messages untouched',{skip:!process.env.MEMOS_NATIVE_ENTRY},async()=>{const h=lifecycleHarness({cancel:true});assert.equal(await h.run(),h.decision);assert.equal(h.requests,1);await h.runtime.dispose();});
 test('guarded lifecycle forwards its fetcher into filtering',{skip:!process.env.MEMOS_NATIVE_ENTRY},async()=>{const h=lifecycleHarness({guarded:true});const result=await h.run();assert.equal(h.requests,1);assert.equal(result.messages[0].source.kind,'plugin:memos-cloud');assert.ok(!result.messages[0].content[0].text.includes('two'));await h.runtime.dispose();});
 
+test('DSH 0.3 passes the owning fiber as the first internal/config argument',{skip:!process.env.MEMOS_NATIVE_ENTRY},async()=>{
+  const handlers=new Map(),fiber={};
+  const ctx={fiber,get:name=>name==='launchEnvironment'?{get(){}}:undefined,logger:()=>({warn(){}}),inject(){},on(name,fn){handlers.set(name,fn);return()=>handlers.delete(name);},effect:fn=>fn()};
+  const runtime=installMemosLifecycle(ctx,{});
+  try{
+    const onConfig=handlers.get('internal/config');
+    const invalid=()=>({memoryLimitNumber:999});
+    assert.throws(()=>onConfig(fiber,invalid));
+    assert.throws(()=>onConfig.call(fiber,{},invalid));
+    assert.deepEqual(onConfig({},invalid),invalid());
+  }finally{await runtime.dispose();}
+});
+
 const fixtureHomes=new Set();
 after(()=>{for(const home of fixtureHomes)fs.rmSync(home,{recursive:true,force:true});});
 function settingsFixture(){
@@ -82,4 +95,16 @@ test('enabling with incomplete configuration is rejected without a write',async(
 test('reset filter group preserves both stored keys',async()=>{const {settings}=settingsFixture(),c=createController({settings});const s=await c.state();await c.save({revision:s.revision,resetFields:DISPLAY_FIELDS.filter(x=>x.group==='recall-filter'&&x.type!=='secret').map(x=>x.key)});assert.equal(settings.get('memos-cloud').recallFilterApiKey,'synthetic-filter-key');assert.equal(settings.get('memos-cloud').apiKey,'synthetic-main-key');});
 test('filter test uses draft credentials and synthetic content; does not save',async()=>{const {settings}=settingsFixture();let payload;const c=createController({settings,fetcher:async(_url,options)=>{payload=options;return response([1]);}});const before=settings.get('memos-cloud');const result=await c.testFilter({values:{recallFilterBaseUrl:base.recallFilterBaseUrl,recallFilterModel:'fake'},recallFilterApiKey:'draft-key'});assert.equal(result.ok,true);assert.equal(payload.headers.Authorization,'Bearer draft-key');assert.ok(!payload.body.includes('synthetic-user'));assert.deepEqual(settings.get('memos-cloud'),before);});
 test('filter test reports invalid provider output instead of fail-open success',async()=>{const {settings}=settingsFixture(),c=createController({settings,fetcher:async()=>response('garbage')});await assert.rejects(c.testFilter({values:{recallFilterBaseUrl:base.recallFilterBaseUrl,recallFilterModel:'fake'}}),/有效的记忆编号/);});
-test('new route retains host connection validation',async()=>{const routes=[];registerRoutes({register(route){routes.push(route);return()=>{};}},{requestRejection:()=>403},{testFilter(){assert.fail('must not execute');}});const route=routes.find(x=>x.path.endsWith('/test-filter'));let status;await route.handler({method:'POST'},{writeHead(s){status=s;},end(){}});assert.equal(status,403);});
+test('DSH 0.3 requires an authenticated owner on all four routes',async()=>{
+  const routes=[];
+  registerRoutes({register(route){routes.push(route);return()=>{};}},new Proxy({},{get(){assert.fail('controller must not execute');}}));
+  assert.equal(routes.length,4);
+  for(const route of routes){
+    assert.equal(route.auth,'required');
+    for(const peer of [undefined,{}, {principal:{kind:'guest'}}]){
+      let status;
+      await route.handler({method:route.path.endsWith('/state')?'GET':'POST'},{writeHead(s){status=s;},end(){}},peer);
+      assert.equal(status,peer?403:401);
+    }
+  }
+});

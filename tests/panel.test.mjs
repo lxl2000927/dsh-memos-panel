@@ -126,17 +126,19 @@ test('routes require DSH session checks and never return raw exceptions',async(t
   const routes=new Map();
   const f=fixture();
   const controller=createController({settings:f.settings,fetcher:async()=>{throw new Error('TOP-SECRET');}});
-  let rejection=401;
+  let peer;
   const dispose=registerRoutes({register:({path,handler})=>{routes.set(path,handler);return ()=>routes.delete(path);}},
-    {requestRejection:()=>rejection},controller);
+    controller);
   const server=http.createServer((req,res)=>{
-    const route=routes.get(req.url);if(route)return route(req,res);res.writeHead(404).end();
+    const route=routes.get(req.url);if(route)return route(req,res,peer);res.writeHead(404).end();
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(()=>{dispose();server.closeAllConnections();return new Promise(resolve=>server.close(resolve));});
   const root=`http://127.0.0.1:${server.address().port}`;
   assert.equal((await fetch(root+'/memos-panel/api/state')).status,401);
-  rejection=undefined;
+  peer={principal:{kind:'guest'}};
+  assert.equal((await fetch(root+'/memos-panel/api/state')).status,403);
+  peer={principal:{kind:'owner'}};
   assert.equal((await fetch(root+'/memos-panel/api/state')).status,200);
   assert.equal((await fetch(root+'/memos-panel/api/save')).status,405);
   const failed=await fetch(root+'/memos-panel/api/save',{method:'POST',body:'not json'});

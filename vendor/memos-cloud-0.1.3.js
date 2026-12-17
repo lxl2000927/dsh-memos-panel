@@ -1,7 +1,7 @@
 import {filterRecallProjection} from '../lib/recall-filter.js';
 import {fitRecallBudget,candidateBudget,compactWriteMessages} from '../lib/memory-quality.js';
 import {createHostRequire} from '../lib/host-sdk.js';
-// Derived from @memtensor/memos-cloud-dsh-plugin 0.1.2.
+// Derived from @memtensor/memos-cloud-dsh-plugin 0.1.3.
 // Apache-2.0; see vendor/LICENSE and SOURCE.md. Local changes add scoped privacy hooks.
 import { createRequire } from "node:module";
 const upstreamRequire = createRequire(import.meta.resolve("@memtensor/memos-cloud-dsh-plugin"));
@@ -775,7 +775,7 @@ const Config = z.object({
 	includeSubagents: z.boolean().default(false),
 	multiAgentMode: z.boolean().default(false),
 	queryPrefix: z.string().default(""),
-	recallGlobal: z.boolean().default(false),
+	recallGlobal: z.boolean().default(true),
 	memoryLimitNumber: z.number().step(1).min(1).max(25).default(6),
 	preferenceLimitNumber: z.number().step(1).min(1).max(25).default(6),
 	includePreference: z.boolean().default(true),
@@ -853,7 +853,7 @@ const normalizeConfig = (input = {}, environment) => {
 		includeSubagents: config.includeSubagents ?? false,
 		multiAgentMode,
 		queryPrefix: config.queryPrefix ?? "",
-		recallGlobal: config.recallGlobal ?? false,
+		recallGlobal: config.recallGlobal ?? true,
 		memoryLimitNumber: integerInRange("memoryLimitNumber", config.memoryLimitNumber ?? 6, 1, 25),
 		preferenceLimitNumber: integerInRange("preferenceLimitNumber", config.preferenceLimitNumber ?? 6, 1, 25),
 		includePreference: config.includePreference ?? true,
@@ -1037,6 +1037,7 @@ var SessionWriteQueue = class {
 };
 //#endregion
 //#region src/settings-compat.ts
+const ownsEntry = (ctx, entry) => entry.fiber === ctx.fiber || entry.fiber?.ctx?.fiber === ctx.fiber;
 const read = (path) => {
 	try {
 		return readFileSync(path, "utf8");
@@ -1143,20 +1144,28 @@ const prepareLegacyMigration = (ctx) => {
 	const completed = read(marker);
 	if (completed !== void 0 && JSON.parse(completed).digest === digest) return async () => {};
 	if (saved !== serialized) atomicWrite(backup, serialized);
-	return async () => {
+	return async (signal) => {
 		await ctx.get("loader")?.await();
+		signal?.throwIfAborted();
 		const editor = ctx.get("configEditor");
-		const row = editor?.configuration().find(({ entry }) => entry.fiber === ctx.fiber);
+		const row = editor?.configuration().find(({ entry }) => ownsEntry(ctx, entry));
 		if (editor === void 0 || row === void 0) throw new Error("Legacy MemOS settings could not be migrated; profile editor unavailable");
+		const previousOverrideKeys = Object.keys(row.override);
 		await editor.edit(row.entry, (current, inherited) => {
+			signal?.throwIfAborted();
+			const activeRow = editor.configuration().find(({ entry }) => entry === row.entry && ownsEntry(ctx, entry));
+			if (activeRow === void 0) throw new Error("MemOS plugin changed during migration");
+			const explicit = { ...activeRow.override };
+			for (const key of Object.keys(current)) if (!Object.hasOwn(inherited, key) || !isDeepStrictEqual(current[key], inherited[key])) explicit[key] = current[key];
+			const legacyDefaults = { ...legacy };
+			for (const key of previousOverrideKeys) if (!Object.hasOwn(explicit, key)) delete legacyDefaults[key];
 			const next = {
 				...inherited,
-				...legacy,
-				...row.override
+				...legacyDefaults,
+				...explicit
 			};
-			for (const key of Object.keys(current)) if (!Object.hasOwn(inherited, key) || !isDeepStrictEqual(current[key], inherited[key])) next[key] = current[key];
-			Config(next);
-			normalizeConfig(next);
+			if ((Object.hasOwn(explicit, "apiKeyEnv") || previousOverrideKeys.includes("apiKeyEnv")) && !Object.hasOwn(explicit, "apiKey")) delete next.apiKey;
+			normalizeConfig(Config(next));
 			return next;
 		});
 		atomicWrite(marker, JSON.stringify({ digest }) + "\n");
@@ -1165,6 +1174,7 @@ const prepareLegacyMigration = (ctx) => {
 //#endregion
 //#region src/lifecycle.ts
 const MEMOS_SETTINGS_NAMESPACE = "memos-cloud";
+const MIGRATION_GRACE_MS = 500;
 const isSubagent = (session) => session.header.origin === "subagent";
 /**
 * Prefer the owner's supported read API. Only older SDKs without that method
@@ -1194,15 +1204,15 @@ const installMemosLifecycle = (ctx, entry = {}, dependencies = {}) => {
 	const launchEnvironment = hostSdk.launchEnvironment.launchEnvironmentOf(ctx);
 	const lifecycle = new AbortController();
 	const writeLifecycle = new AbortController();
+	const migrationLifecycle = new AbortController();
 	const writes = new SessionWriteQueue();
 	const searches = /* @__PURE__ */ new Set();
 	const processedTurns = /* @__PURE__ */ new WeakMap();
 	const warned = /* @__PURE__ */ new Set();
 	let accepting = true;
 	let current = () => configSnapshot(entry);
-	let ready = Promise.resolve();
-	let settingsError;
-	let settingsPending = false;
+	let migration;
+	let firstStepReady;
 	const warnOnce = (area, error) => {
 		const detail = errorDescription(error, area === "config");
 		const key = `${area}:${detail}`;
@@ -1212,7 +1222,6 @@ const installMemosLifecycle = (ctx, entry = {}, dependencies = {}) => {
 	};
 	const resolvedConfig = () => {
 		try {
-			if (settingsError !== void 0) throw settingsError;
 			return normalizeConfig(current(), launchEnvironment);
 		} catch (error) {
 			warnOnce("config", error);
@@ -1235,9 +1244,9 @@ const installMemosLifecycle = (ctx, entry = {}, dependencies = {}) => {
 		}
 	});
 	const clientFactory = dependencies.clientFactory ?? defaultClientFactory;
-	ctx.on("internal/config", function(_input, next) {
+	ctx.on("internal/config", function(fiberOrInput, next) {
 		const value = next();
-		if (this === ctx.fiber) normalizeConfig(Config(value), launchEnvironment);
+		if (this === ctx.fiber || fiberOrInput === ctx.fiber) normalizeConfig(Config(value), launchEnvironment);
 		return value;
 	});
 	const trackSearch = (task) => {
@@ -1245,21 +1254,20 @@ const installMemosLifecycle = (ctx, entry = {}, dependencies = {}) => {
 		task.finally(() => searches.delete(task)).catch(() => {});
 		return task;
 	};
+	const warnMigration = (stage) => {
+		logger.warn(`Legacy MemOS settings migration failed while ${stage}. Using current settings and environment. Check the preserved configuration and restart to retry.`);
+	};
 	ctx.inject(["settings"], (settingsCtx) => {
 		const settings = dependencies.settings ?? settingsCtx.settings;
 		if (typeof settings.register !== "function") {
-			const failed = () => {
-				settingsError = /* @__PURE__ */ new Error("Legacy MemOS settings migration failed; check the preserved configuration in the profile and restart after fixing it");
-				warnOnce("config", settingsError);
-			};
+			if (migration !== void 0) return;
 			try {
-				const migrate = prepareLegacyMigration(ctx);
-				settingsPending = true;
-				ready = migrate().catch(failed).finally(() => {
-					settingsPending = false;
+				migration = prepareLegacyMigration(ctx)(migrationLifecycle.signal).catch(() => {
+					if (!migrationLifecycle.signal.aborted) warnMigration("applying the profile edit");
 				});
 			} catch {
-				failed();
+				migration = Promise.resolve();
+				warnMigration("reading legacy settings");
 			}
 			return;
 		}
@@ -1276,9 +1284,18 @@ const installMemosLifecycle = (ctx, entry = {}, dependencies = {}) => {
 	});
 	const handlePreStep = async (payload, next) => {
 		const decision = await next();
-		await ready;
 		if (!accepting || payload.step !== 1 || decision.kind !== "enter" || payload.signal.aborted) return decision;
         dependencies.onTurnStart?.(payload.agent.session);
+		if (migration !== void 0) {
+			firstStepReady ??= boundedWait(migration, MIGRATION_GRACE_MS).then((completed) => {
+				if (!completed && accepting) {
+					migrationLifecycle.abort();
+					warnMigration("waiting for the host");
+				}
+			});
+			await firstStepReady;
+			if (!accepting || payload.signal.aborted) return decision;
+		}
 		const config = resolvedConfig();
 		if (config === void 0 || !config.recallEnabled) return decision;
 		if (isSubagent(payload.agent.session) && !config.includeSubagents) return decision;
@@ -1347,7 +1364,7 @@ const installMemosLifecycle = (ctx, entry = {}, dependencies = {}) => {
 		}, config.addTimeoutMs * (config.addRetries + 1) + 100 * config.addRetries * (config.addRetries + 1) / 2 + 1e3);
 	};
 	const handleSessionEvent = (session, event) => {
-		if (!accepting || settingsPending || event.type !== "turn/end" || event.data.reason.kind !== "completed") return;
+		if (!accepting || event.type !== "turn/end" || event.data.reason.kind !== "completed") return;
 		const config = resolvedConfig();
 		if (config === void 0 || !config.addEnabled) return;
 		if (isSubagent(session) && !config.includeSubagents) return;
@@ -1408,6 +1425,7 @@ const installMemosLifecycle = (ctx, entry = {}, dependencies = {}) => {
 			offPreStep();
 			offSessionEvent();
 			offSessionFlush();
+			migrationLifecycle.abort();
 			lifecycle.abort();
 			if (!await boundedWait(drain(), dependencies.shutdownTimeoutMs ?? writes.timeoutBudget()) && writes.pending > 0) logger.warn(`MemOS shutdown timed out: ${writes.pending} write(s) unconfirmed`);
 			writeLifecycle.abort();

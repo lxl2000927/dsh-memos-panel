@@ -1,8 +1,10 @@
 # Vendored MemOS runtime
 
-Source: @memtensor/memos-cloud-dsh-plugin 0.1.2, lib/index.js.
+Source: @memtensor/memos-cloud-dsh-plugin 0.1.3, lib/index.js.
 Upstream: https://github.com/MemTensor/MemOS-Cloud-OpenClaw-Plugin/tree/main/packages/dsh
-Original SHA-256: 41a5983e6d03be77c88e6d44cfeffe150e53268772e487434f937eb6343e62ed
+Original SHA-256: 92cb9ad1c6bae2371465f76223a4ab97fd98a46c1800beb559e546adf2591bd1
+
+Panel 1.3.2 rebases the guarded hooks onto the stable lifecycle (global recall by default), including the new internal/config signature and cancellation-aware migration. The panel still supplies private Settings when native registration is absent.
 
 The distributed upstream LICENSE is Apache-2.0 and is preserved in this directory.
 

@@ -49,7 +49,7 @@ test('new conclusions, changed dates, negation, code operators and tool calls re
 });
 
 test('live lifecycle gives preferences candidate space, bounds injection, and compacts only safe write acknowledgements',{skip:!process.env.MEMOS_NATIVE_ENTRY},async()=>{
- const {installMemosLifecycle}=await import('../vendor/memos-cloud-0.1.2.js');
+ const {installMemosLifecycle}=await import('../vendor/memos-cloud-0.1.3.js');
  const handlers=new Map(),writes=[];let candidates;
  const ctx={get:name=>name==='launchEnvironment'?{get(){}}:undefined,logger:()=>({warn(){}}),intercept(){},inject(){},on(name,fn){handlers.set(name,fn);return()=>handlers.delete(name);},effect:fn=>fn()};
  const runtime=installMemosLifecycle(ctx,{...config,maxRecallChars:100,maxItemChars:100,userId:'synthetic-user'}, {fetcher:async(_url,options)=>{candidates=JSON.parse(JSON.parse(options.body).messages[1].content);return response(candidates.items.filter(x=>x.kind==='preference').map(x=>x.id));},clientFactory:()=>({search:async()=>({memory_detail_list:[{memory_value:'f'.repeat(100)},{memory_value:'g'.repeat(100)}],preference_detail_list:[{preference:'be concise'}]}),add:async value=>{writes.push(value);return {};}})});

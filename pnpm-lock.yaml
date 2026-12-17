@@ -1,7 +1,7 @@
 lockfileVersion: '9.0'
 
 settings:
-  autoInstallPeers: false
+  autoInstallPeers: true
   excludeLinksFromLockfile: false
 
 importers:
@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@memtensor/memos-cloud-dsh-plugin':
-        specifier: 0.1.2
-        version: 0.1.2
+        specifier: 0.1.3
+        version: 0.1.3
 
 packages:
 
@@ -20,17 +20,17 @@ packages:
   '@deepseek-ai/schemastery@3.18.5':
     resolution: {integrity: sha512-Mnobvqf9rHsZYv4g5edj5ddxS1oF1kIdSlz0DunUgnY3LWG5F26MqvH3YOOsSaodCgyzJ16OMN9O99/s5Crtdw==}
 
-  '@memtensor/memos-cloud-dsh-plugin@0.1.2':
-    resolution: {integrity: sha512-T19/lxmIG0bSIKAECOozi/IlK8wT578YtLksXPzDKM6Dkyi7PVJDZXGYdrQ7HqrM73DBxDcdhpF+TaJmtZYOhg==}
-    engines: {dsh: '>=0.1.0-rc.6 <0.3.0-0', node: ^22.19.0 || >=24.0.0}
+  '@memtensor/memos-cloud-dsh-plugin@0.1.3':
+    resolution: {integrity: sha512-KSKKnViSOkvLsmMrtajnpGJ5B3un6s1tN+JzBtIwVVKuD4+8UaJ3ZixNyOSXKQiJewEVoJF7dOlZi1oZGtWqqg==}
+    engines: {dsh: '>=0.1.0-rc.6 <0.4.0-0', node: ^22.19.0 || >=24.0.0}
     peerDependencies:
       '@deepseek-ai/cordis': ^4.0.1
-      '@deepseek-ai/dsh-agent': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0
-      '@deepseek-ai/dsh-credentials': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0
-      '@deepseek-ai/dsh-launch-environment': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0
-      '@deepseek-ai/dsh-llm': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0
-      '@deepseek-ai/dsh-session': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0
-      '@deepseek-ai/dsh-settings': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0
+      '@deepseek-ai/dsh-agent': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.2.3-0 || ^0.3.0-0
+      '@deepseek-ai/dsh-credentials': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.2.3-0 || ^0.3.0-0
+      '@deepseek-ai/dsh-launch-environment': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.2.3-0 || ^0.3.0-0
+      '@deepseek-ai/dsh-llm': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.2.3-0 || ^0.3.0-0
+      '@deepseek-ai/dsh-session': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.2.3-0 || ^0.3.0-0
+      '@deepseek-ai/dsh-settings': ^0.1.0-rc.6 || ^0.1.2-rc.1 || ^0.1.7-0 || ^0.2.0-0 || ^0.2.1-0 || ^0.2.2-0 || ^0.2.3-0 || ^0.3.0-0
     peerDependenciesMeta:
       '@deepseek-ai/cordis':
         optional: true
@@ -64,7 +64,7 @@ snapshots:
       '@deepseek-ai/cosmokit': 1.8.6
       '@standard-schema/spec': 1.1.0
 
-  '@memtensor/memos-cloud-dsh-plugin@0.1.2':
+  '@memtensor/memos-cloud-dsh-plugin@0.1.3':
     dependencies:
       '@deepseek-ai/schemastery': 3.18.5
       yaml: 2.9.1

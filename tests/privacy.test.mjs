@@ -101,7 +101,7 @@ test('real bundle composition disables the original lifecycle and mounts only on
   const {parse}=createRequire(process.env.MEMOS_NATIVE_ENTRY)('yaml');
   const patch=parse(await readFile(new URL('../cordis.patch.yml',import.meta.url),'utf8'));
   const original={id:'memos-cloud',name:'@memtensor/memos-cloud-dsh-plugin',config:{apiKey:'synthetic-key-retained',userId:'unchanged'}};
-  const result=applyEntryPatches([original],patch,()=>assert.fail('unexpected patch warning'));
+  const {data:result}=applyEntryPatches([original],patch,()=>assert.fail('unexpected patch warning'));
   assert.equal(result.find(entry=>entry.id==='memos-cloud').disabled,true);
   assert.deepEqual(result.find(entry=>entry.id==='memos-cloud').config,original.config);
   assert.equal(result.filter(entry=>entry.name==='dsh-memos-panel/guarded-memos'&&!entry.disabled).length,1);
@@ -131,6 +131,7 @@ test('real lifecycle: configured account email, pre-truncation block, full-turn 
   await start(assistantBlocked,'ordinary question');assert.equal(captured.length,1);end(assistantBlocked,'ordinary question','ordinary answer '.repeat(10)+'password=short');await runtime.drain();assert.equal(captured.length,1);
   const clean={id:'clean-session',header:{}};
   await start(clean,`email ${accountEmail}`);end(clean,`email ${accountEmail}`,'phone 13800138000');await runtime.drain();
+  assert.equal(captured.filter(e=>e.path==="/search/memory").every(e=>!Object.hasOwn(e.body,"conversation_id")),true);
   const search=captured.filter(entry=>entry.path==='/search/memory').at(-1);
   assert.equal(search.body.user_id,accountEmail);
   assert.equal(search.body.query,'email [邮箱已移除]');
